@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.db
+*.sqlite
+.env
+.env.local
+.git/
+.gitignore
+dashboard/__pycache__/
+*.egg-info/
+dist/
+build/

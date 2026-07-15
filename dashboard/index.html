@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supply Chain Agent | The Agentic</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background: #0b0f19; color: #e2e8f0; }
+        .glass { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.08); }
+        .glass-card { background: rgba(30, 41, 59, 0.6); backdrop-filter: blur(8px); border: 1px solid rgba(148, 163, 184, 0.08); }
+        .gradient-text { background: linear-gradient(135deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .sidebar-item { transition: all 0.2s; border-radius: 0.5rem; cursor: pointer; }
+        .sidebar-item:hover, .sidebar-item.active { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .status-critical { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+        .status-high { background: #f97316; }
+        .status-medium { background: #eab308; }
+        .status-low { background: #22c55e; }
+        .badge { padding: 2px 8px; border-radius: 9999px; font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+        .badge-draft { background: rgba(100, 116, 139, 0.2); color: #94a3b8; }
+        .badge-sent { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+        .badge-confirmed { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
+        .badge-shipped { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+        .badge-delivered { background: rgba(34, 197, 94, 0.3); color: #22c55e; }
+        .badge-delayed { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+        .badge-pending { background: rgba(100, 116, 139, 0.2); color: #94a3b8; }
+        .badge-in_transit { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+        .modal { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); }
+        .modal.active { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: #1e293b; border: 1px solid rgba(148,163,184,0.15); border-radius: 1rem; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+        .form-input { background: #0f172a; border: 1px solid rgba(148,163,184,0.15); border-radius: 0.5rem; padding: 0.5rem 0.75rem; color: #e2e8f0; width: 100%; font-size: 0.875rem; }
+        .form-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+        .form-label { font-size: 0.75rem; color: #94a3b8; margin-bottom: 0.25rem; display: block; font-weight: 500; }
+        .btn-primary { background: #3b82f6; color: white; padding: 0.5rem 1rem; border-radius: 0.5rem; font-weight: 500; transition: all 0.2s; border: none; cursor: pointer; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-danger { background: #ef4444; color: white; padding: 0.5rem 1rem; border-radius: 0.5rem; font-weight: 500; border: none; cursor: pointer; }
+        .btn-secondary { background: rgba(148,163,184,0.1); color: #cbd5e1; padding: 0.5rem 1rem; border-radius: 0.5rem; font-weight: 500; border: 1px solid rgba(148,163,184,0.15); cursor: pointer; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .toast { transform: translateY(100px); opacity: 0; transition: all 0.3s ease; }
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .mode-toggle { position: relative; width: 140px; height: 32px; background: #0f172a; border-radius: 9999px; border: 1px solid rgba(148,163,184,0.2); cursor: pointer; overflow: hidden; }
+        .mode-toggle-slider { position: absolute; top: 2px; left: 2px; width: 68px; height: 26px; background: #3b82f6; border-radius: 9999px; transition: transform 0.3s ease; }
+        .mode-toggle.real .mode-toggle-slider { transform: translateX(66px); background: #22c55e; }
+        .mode-toggle-label { position: relative; z-index: 10; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; width: 50%; text-align: center; line-height: 30px; }
+        .section { display: none; }
+        .section.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .settings-group { background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(148,163,184,0.08); border-radius: 0.75rem; padding: 1.25rem; }
+        .settings-group-title { font-size: 0.875rem; font-weight: 600; color: #e2e8f0; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .settings-group-icon { width: 28px; height: 28px; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Top Navbar -->
+    <nav class="glass fixed w-full z-40 top-0 border-b border-slate-700/30">
+        <div class="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-network-wired text-white text-sm"></i>
+                    </div>
+                    <span class="text-xl font-bold tracking-tight">Supply Chain<span class="gradient-text"> Agent</span></span>
+                    <span id="mode-badge" class="ml-3 px-2 py-0.5 rounded text-xs font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">DEMO</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="mode-toggle" id="mode-toggle" onclick="toggleMode()">
+                        <div class="mode-toggle-slider"></div>
+                        <div class="flex w-full h-full absolute top-0 left-0">
+                            <div class="mode-toggle-label text-blue-100">Demo</div>
+                            <div class="mode-toggle-label text-slate-400">Real</div>
+                        </div>
+                    </div>
+                    <button onclick="runCycle()" id="run-btn" class="btn-primary flex items-center gap-2 text-sm">
+                        <i class="fas fa-play"></i> Run Cycle
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="flex pt-16 min-h-screen">
+        <!-- Sidebar -->
+        <aside class="w-64 glass border-r border-slate-700/30 fixed h-full overflow-y-auto scrollbar-hide hidden md:block">
+            <div class="p-4 space-y-1">
+                <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 px-3">Menu</div>
+                <div class="sidebar-item active px-3 py-2.5 flex items-center gap-3 text-sm font-medium" onclick="showSection('dashboard')">
+                    <i class="fas fa-chart-line w-5 text-center"></i> Dashboard
+                </div>
+                <div class="sidebar-item px-3 py-2.5 flex items-center gap-3 text-sm font-medium text-slate-400" onclick="showSection('skus')">
+                    <i class="fas fa-boxes w-5 text-center"></i> SKUs
+                </div>
+                <div class="sidebar-item px-3 py-2.5 flex items-center gap-3 text-sm font-medium text-slate-400" onclick="showSection('suppliers')">
+                    <i class="fas fa-truck-loading w-5 text-center"></i> Suppliers
+                </div>
+                <div class="sidebar-item px-3 py-2.5 flex items-center gap-3 text-sm font-medium text-slate-400" onclick="showSection('risk')">
+                    <i class="fas fa-heartbeat w-5 text-center"></i> Risk
+                </div>
+                <div class="sidebar-item px-3 py-2.5 flex items-center gap-3 text-sm font-medium text-slate-400" onclick="showSection('pos')">
+                    <i class="fas fa-file-invoice-dollar w-5 text-center"></i> Purchase Orders
+                </div>
+                <div class="sidebar-item px-3 py-2.5 flex items-center gap-3 text-sm font-medium text-slate-400" onclick="showSection('shipments')">
+                    <i class="fas fa-shipping-fast w-5 text-center"></i> Shipments
+                </div>
+                <div class="sidebar-item px-3 py-2.5 flex items-center gap-3 text-sm font-medium text-slate-400" onclick="showSection('logs')">
+                    <i class="fas fa-history w-5 text-center"></i> Activity Logs
+                </div>
+                <div class="sidebar-item px-3 py-2.5 flex items-center gap-3 text-sm font-medium text-slate-400" onclick="showSection('settings')">
+                    <i class="fas fa-cog w-5 text-center"></i> Settings
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 md:ml-64 p-6 max-w-7xl mx-auto w-full">
+
+            <!-- DASHBOARD SECTION -->
+            <div id="section-dashboard" class="section active">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="glass-card rounded-xl p-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-slate-400 text-sm font-medium">Total SKUs</span>
+                            <div class="w-8 h-8 bg-blue-500/10 rounded-lg flex items-center justify-center"><i class="fas fa-boxes text-blue-400 text-xs"></i></div>
+                        </div>
+                        <div class="text-2xl font-bold text-white" id="stat-total-skus">-</div>
+                        <div class="text-xs text-slate-500 mt-1">Top 20 monitored</div>
+                    </div>
+                    <div class="glass-card rounded-xl p-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-slate-400 text-sm font-medium">At Risk</span>
+                            <div class="w-8 h-8 bg-orange-500/10 rounded-lg flex items-center justify-center"><i class="fas fa-exclamation-triangle text-orange-400 text-xs"></i></div>
+                        </div>
+                        <div class="text-2xl font-bold text-orange-400" id="stat-at-risk">-</div>
+                        <div class="text-xs text-slate-500 mt-1">Critical + High priority</div>
+                    </div>
+                    <div class="glass-card rounded-xl p-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-slate-400 text-sm font-medium">Active POs</span>
+                            <div class="w-8 h-8 bg-purple-500/10 rounded-lg flex items-center justify-center"><i class="fas fa-file-invoice text-purple-400 text-xs"></i></div>
+                        </div>
+                        <div class="text-2xl font-bold text-purple-400" id="stat-active-pos">-</div>
+                        <div class="text-xs text-slate-500 mt-1">Pending delivery</div>
+                    </div>
+                    <div class="glass-card rounded-xl p-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-slate-400 text-sm font-medium">Delayed</span>
+                            <div class="w-8 h-8 bg-red-500/10 rounded-lg flex items-center justify-center"><i class="fas fa-shipping-fast text-red-400 text-xs"></i></div>
+                        </div>
+                        <div class="text-2xl font-bold text-red-400" id="stat-delayed">-</div>
+                        <div class="text-xs text-slate-500 mt-1">Shipments requiring action</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 glass-card rounded-xl overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-700/30 flex items-center justify-between">
+                            <h3 class="font-semibold text-white flex items-center gap-2"><i class="fas fa-heartbeat text-red-400"></i> Risk Assessment</h3>
+                            <span class="text-xs text-slate-500 bg-slate-800 px-2 py-1 rounded">Live</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs text-slate-400 uppercase bg-slate-800/50">
+                                    <tr><th class="px-5 py-3">SKU</th><th class="px-5 py-3">Stock</th><th class="px-5 py-3">Days Left</th><th class="px-5 py-3">Risk</th><th class="px-5 py-3">Action</th></tr>
+                                </thead>
+                                <tbody id="risk-table-body" class="divide-y divide-slate-700/50"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="glass-card rounded-xl overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-700/30">
+                            <h3 class="font-semibold text-white flex items-center gap-2"><i class="fas fa-stream text-blue-400"></i> Agent Activity</h3>
+                        </div>
+                        <div class="p-4 space-y-3 max-h-96 overflow-y-auto scrollbar-hide" id="activity-feed"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SKUs SECTION -->
+            <div id="section-skus" class="section">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold text-white">SKUs</h2>
+                    <button onclick="openSkuModal()" class="btn-primary text-sm"><i class="fas fa-plus mr-2"></i>Add SKU</button>
+                </div>
+                <div class="glass-card rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-400 uppercase bg-slate-800/50">
+                                <tr><th class="px-5 py-3">SKU Code</th><th class="px-5 py-3">Name</th><th class="px-5 py-3">Stock</th><th class="px-5 py-3">Reserved</th><th class="px-5 py-3">Reorder Pt</th><th class="px-5 py-3">Warehouse</th><th class="px-5 py-3">Actions</th></tr>
+                            </thead>
+                            <tbody id="sku-table-body" class="divide-y divide-slate-700/50"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUPPLIERS SECTION -->
+            <div id="section-suppliers" class="section">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold text-white">Suppliers</h2>
+                    <button onclick="openSupplierModal()" class="btn-primary text-sm"><i class="fas fa-plus mr-2"></i>Add Supplier</button>
+                </div>
+                <div class="glass-card rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-400 uppercase bg-slate-800/50">
+                                <tr><th class="px-5 py-3">Name</th><th class="px-5 py-3">Email</th><th class="px-5 py-3">Lead Time</th><th class="px-5 py-3">Type</th><th class="px-5 py-3">Reliability</th><th class="px-5 py-3">Actions</th></tr>
+                            </thead>
+                            <tbody id="supplier-table-body" class="divide-y divide-slate-700/50"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RISK SECTION -->
+            <div id="section-risk" class="section">
+                <h2 class="text-2xl font-bold text-white mb-6">Risk Analysis</h2>
+                <div class="glass-card rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-400 uppercase bg-slate-800/50">
+                                <tr><th class="px-5 py-3">SKU</th><th class="px-5 py-3">Current Stock</th><th class="px-5 py-3">Days Remaining</th><th class="px-5 py-3">Risk Level</th><th class="px-5 py-3">Predicted Stockout</th><th class="px-5 py-3">Recommended Action</th></tr>
+                            </thead>
+                            <tbody id="risk-full-table-body" class="divide-y divide-slate-700/50"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- POs SECTION -->
+            <div id="section-pos" class="section">
+                <h2 class="text-2xl font-bold text-white mb-6">Purchase Orders</h2>
+                <div class="glass-card rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-400 uppercase bg-slate-800/50">
+                                <tr><th class="px-5 py-3">PO ID</th><th class="px-5 py-3">SKU ID</th><th class="px-5 py-3">Supplier</th><th class="px-5 py-3">Qty</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Expected Delivery</th></tr>
+                            </thead>
+                            <tbody id="po-table-body" class="divide-y divide-slate-700/50"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SHIPMENTS SECTION -->
+            <div id="section-shipments" class="section">
+                <h2 class="text-2xl font-bold text-white mb-6">Shipments</h2>
+                <div class="glass-card rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-400 uppercase bg-slate-800/50">
+                                <tr><th class="px-5 py-3">Tracking</th><th class="px-5 py-3">Carrier</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Location</th><th class="px-5 py-3">Delay</th></tr>
+                            </thead>
+                            <tbody id="shipment-table-body" class="divide-y divide-slate-700/50"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LOGS SECTION -->
+            <div id="section-logs" class="section">
+                <h2 class="text-2xl font-bold text-white mb-6">Activity Logs</h2>
+                <div class="glass-card rounded-xl p-6">
+                    <div id="logs-container" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- SETTINGS SECTION -->
+            <div id="section-settings" class="section">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold text-white">Settings</h2>
+                    <button onclick="saveSettings()" class="btn-primary text-sm"><i class="fas fa-save mr-2"></i>Save All Settings</button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Shopify Settings -->
+                    <div class="settings-group">
+                        <div class="settings-group-title">
+                            <div class="settings-group-icon bg-emerald-500/10 text-emerald-400"><i class="fab fa-shopify"></i></div>
+                            Shopify API
+                        </div>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="form-label">Shop Name (e.g., your-store.myshopify.com)</label>
+                                <input type="text" id="set-shopify-shop-name" class="form-input" placeholder="your-store.myshopify.com">
+                            </div>
+                            <div>
+                                <label class="form-label">API Key</label>
+                                <input type="password" id="set-shopify-api-key" class="form-input" placeholder="Enter Shopify API key">
+                            </div>
+                            <div>
+                                <label class="form-label">Admin API Password</label>
+                                <input type="password" id="set-shopify-api-password" class="form-input" placeholder="Enter Admin API password">
+                            </div>
+                            <div>
+                                <label class="form-label">API Version</label>
+                                <input type="text" id="set-shopify-api-version" class="form-input" value="2024-07">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SMTP Settings -->
+                    <div class="settings-group">
+                        <div class="settings-group-title">
+                            <div class="settings-group-icon bg-orange-500/10 text-orange-400"><i class="fas fa-envelope"></i></div>
+                            Email (SMTP)
+                        </div>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="form-label">SMTP Host</label>
+                                <input type="text" id="set-smtp-host" class="form-input" placeholder="smtp.gmail.com">
+                            </div>
+                            <div>
+                                <label class="form-label">SMTP Port</label>
+                                <input type="number" id="set-smtp-port" class="form-input" placeholder="587">
+                            </div>
+                            <div>
+                                <label class="form-label">SMTP User</label>
+                                <input type="text" id="set-smtp-user" class="form-input" placeholder="your-email@gmail.com">
+                            </div>
+                            <div>
+                                <label class="form-label">SMTP Password / App Password</label>
+                                <input type="password" id="set-smtp-password" class="form-input" placeholder="Enter password">
+                            </div>
+                            <div>
+                                <label class="form-label">From Email</label>
+                                <input type="text" id="set-email-from" class="form-input" placeholder="Supply Chain Agent <agent@company.com>">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Agent Settings -->
+                    <div class="settings-group">
+                        <div class="settings-group-title">
+                            <div class="settings-group-icon bg-blue-500/10 text-blue-400"><i class="fas fa-robot"></i></div>
+                            Agent Parameters
+                        </div>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="form-label">Safety Stock Days</label>
+                                <input type="number" id="set-safety-stock-days" class="form-input" value="7">
+                            </div>
+                            <div>
+                                <label class="form-label">Forecast Days</label>
+                                <input type="number" id="set-forecast-days" class="form-input" value="14">
+                            </div>
+                            <div>
+                                <label class="form-label">Top SKU Count</label>
+                                <input type="number" id="set-top-sku-count" class="form-input" value="20">
+                            </div>
+                            <div>
+                                <label class="form-label">Check Interval (hours)</label>
+                                <input type="number" id="set-check-interval-hours" class="form-input" value="24">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Management -->
+                    <div class="settings-group">
+                        <div class="settings-group-title">
+                            <div class="settings-group-icon bg-red-500/10 text-red-400"><i class="fas fa-database"></i></div>
+                            Data Management
+                        </div>
+                        <div class="space-y-4">
+                            <div class="p-3 bg-slate-800/50 rounded-lg">
+                                <div class="text-sm text-slate-300 font-medium mb-1">Current Mode Database</div>
+                                <div class="text-xs text-slate-500" id="db-mode-label">demo_supply_chain.db</div>
+                            </div>
+                            <div class="p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+                                <div class="flex items-start gap-3">
+                                    <i class="fas fa-exclamation-triangle text-yellow-400 mt-0.5 text-xs"></i>
+                                    <div>
+                                        <div class="text-sm text-yellow-200 font-medium">Warning</div>
+                                        <div class="text-xs text-slate-400 mt-1">Re-seeding will delete all existing data in the current mode and replace it with fresh demo data.</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="seedData()" class="btn-secondary w-full text-sm"><i class="fas fa-seedling mr-2"></i>Re-seed Demo Data</button>
+                            <button onclick="resetSettings()" class="btn-secondary w-full text-sm"><i class="fas fa-undo mr-2"></i>Reset to Defaults</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- SKU Modal -->
+    <div id="sku-modal" class="modal">
+        <div class="modal-content p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white" id="sku-modal-title">Add SKU</h3>
+                <button onclick="closeSkuModal()" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="sku-form" class="space-y-3">
+                <input type="hidden" id="sku-id">
+                <div><label class="form-label">SKU Code</label><input type="text" id="sku-code" class="form-input" required></div>
+                <div><label class="form-label">Name</label><input type="text" id="sku-name" class="form-input" required></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="form-label">Current Stock</label><input type="number" id="sku-stock" class="form-input" required></div>
+                    <div><label class="form-label">Reserved Stock</label><input type="number" id="sku-reserved" class="form-input" value="0"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="form-label">Reorder Point</label><input type="number" id="sku-reorder" class="form-input" value="15"></div>
+                    <div><label class="form-label">Safety Stock Days</label><input type="number" id="sku-safety" class="form-input" value="7"></div>
+                </div>
+                <div><label class="form-label">Warehouse</label><input type="text" id="sku-warehouse" class="form-input" value="MAIN"></div>
+                <div><label class="form-label">Alternate Warehouse</label><input type="text" id="sku-alt" class="form-input" placeholder="Optional"></div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeSkuModal()" class="btn-secondary text-sm">Cancel</button>
+                    <button type="submit" class="btn-primary text-sm">Save SKU</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Supplier Modal -->
+    <div id="supplier-modal" class="modal">
+        <div class="modal-content p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white" id="supplier-modal-title">Add Supplier</h3>
+                <button onclick="closeSupplierModal()" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="supplier-form" class="space-y-3">
+                <input type="hidden" id="supplier-id">
+                <div><label class="form-label">Name</label><input type="text" id="sup-name" class="form-input" required></div>
+                <div><label class="form-label">Contact Email</label><input type="email" id="sup-email" class="form-input" required></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="form-label">Lead Time (days)</label><input type="number" id="sup-lead" class="form-input" value="7"></div>
+                    <div><label class="form-label">Min Order Qty</label><input type="number" id="sup-min" class="form-input" value="1"></div>
+                </div>
+                <div class="flex items-center gap-2 pt-1">
+                    <input type="checkbox" id="sup-backup" class="w-4 h-4 rounded border-slate-600 bg-slate-800 text-blue-500">
+                    <label for="sup-backup" class="text-sm text-slate-300">Is Backup Supplier</label>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeSupplierModal()" class="btn-secondary text-sm">Cancel</button>
+                    <button type="submit" class="btn-primary text-sm">Save Supplier</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 toast">
+        <div class="glass bg-slate-800 border border-slate-600 rounded-lg px-4 py-3 shadow-2xl flex items-center gap-3">
+            <i id="toast-icon" class="fas fa-check-circle text-emerald-400"></i>
+            <span id="toast-message" class="text-sm font-medium text-white">Done</span>
+        </div>
+    </div>
+
+    <script>
+        const API = '';
+        let currentMode = 'demo';
+
+        // ─── Navigation ─────────────────────────────────────────
+        function showSection(id) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.getElementById('section-' + id).classList.add('active');
+            document.querySelectorAll('.sidebar-item').forEach(s => {
+                s.classList.remove('active', 'text-blue-400');
+                s.classList.add('text-slate-400');
+            });
+            const clicked = event.currentTarget;
+            clicked.classList.add('active', 'text-blue-400');
+            clicked.classList.remove('text-slate-400');
+            loadSectionData(id);
+        }
+
+        function loadSectionData(id) {
+            if (id === 'skus') loadSkus();
+            if (id === 'suppliers') loadSuppliers();
+            if (id === 'risk') loadRisks();
+            if (id === 'pos') loadPOs();
+            if (id === 'shipments') loadShipments();
+            if (id === 'logs') loadLogs();
+            if (id === 'settings') loadSettings();
+        }
+
+        // ─── Mode Toggle ────────────────────────────────────────
+        async function toggleMode() {
+            const newMode = currentMode === 'demo' ? 'real' : 'demo';
+            const toggle = document.getElementById('mode-toggle');
+            const badge = document.getElementById('mode-badge');
+            try {
+                const res = await fetch(`${API}/api/mode`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({mode: newMode})
+                });
+                const data = await res.json();
+                currentMode = data.mode;
+                if (currentMode === 'real') {
+                    toggle.classList.add('real');
+                    badge.textContent = 'REAL';
+                    badge.className = 'ml-3 px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                } else {
+                    toggle.classList.remove('real');
+                    badge.textContent = 'DEMO';
+                    badge.className = 'ml-3 px-2 py-0.5 rounded text-xs font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30';
+                }
+                showToast(`Switched to ${currentMode.toUpperCase()} mode`);
+                loadDashboard();
+                // Refresh current section if it's open
+                const activeSection = document.querySelector('.section.active');
+                if (activeSection) {
+                    const id = activeSection.id.replace('section-', '');
+                    loadSectionData(id);
+                }
+            } catch (e) {
+                showToast('Failed to switch mode', 'error');
+            }
+        }
+
+        // ─── Dashboard Load ─────────────────────────────────────
+        async function loadDashboard() {
+            try {
+                const [summary, risks, logs] = await Promise.all([
+                    fetch(`${API}/api/summary`).then(r => r.json()),
+                    fetch(`${API}/api/risks`).then(r => r.json()),
+                    fetch(`${API}/api/logs?limit=10`).then(r => r.json())
+                ]);
+                document.getElementById('stat-total-skus').textContent = summary.total_skus || 0;
+                document.getElementById('stat-at-risk').textContent = summary.at_risk_skus || 0;
+                document.getElementById('stat-active-pos').textContent = summary.active_pos || 0;
+                document.getElementById('stat-delayed').textContent = summary.delayed_shipments || 0;
+                renderRisks(risks);
+                renderLogs(logs, 'activity-feed');
+            } catch (e) { console.error(e); }
+        }
+
+        function renderRisks(risks) {
+            const tbody = document.getElementById('risk-table-body');
+            if (!risks || risks.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-8 text-center text-slate-500">No risks detected</td></tr>';
+                return;
+            }
+            const cfg = {
+                critical: { color: 'text-red-400', dot: 'status-critical', label: 'Critical' },
+                high: { color: 'text-orange-400', dot: 'status-high', label: 'High' },
+                medium: { color: 'text-yellow-400', dot: 'status-medium', label: 'Medium' },
+                low: { color: 'text-emerald-400', dot: 'status-low', label: 'Low' }
+            };
+            tbody.innerHTML = risks.slice(0, 8).map(r => {
+                const c = cfg[r.risk_level] || cfg.low;
+                return `<tr class="hover:bg-slate-800/50 transition-colors">
+                    <td class="px-5 py-3"><div class="font-medium text-white">${r.sku_code}</div><div class="text-xs text-slate-500">${r.sku_name || ''}</div></td>
+                    <td class="px-5 py-3 text-slate-300">${r.current_stock}</td>
+                    <td class="px-5 py-3 font-mono ${r.days_remaining < 7 ? 'text-red-400' : 'text-slate-300'}">${r.days_remaining}</td>
+                    <td class="px-5 py-3"><span class="flex items-center ${c.color} font-medium text-xs"><span class="status-dot ${c.dot}"></span>${c.label}</span></td>
+                    <td class="px-5 py-3 text-xs text-slate-400 max-w-xs truncate">${r.recommended_action || 'No action'}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function renderLogs(logs, containerId) {
+            const container = document.getElementById(containerId);
+            if (!logs || logs.length === 0) {
+                container.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">No activity yet</div>';
+                return;
+            }
+            container.innerHTML = logs.map(l => `
+                <div class="flex items-start gap-3 p-3 rounded-lg bg-slate-800/30 border border-slate-700/30">
+                    <div class="w-2 h-2 bg-blue-400 rounded-full mt-1.5 flex-shrink-0"></div>
+                    <div>
+                        <div class="text-xs text-slate-300">${l.action}${l.details ? ': ' + l.details : ''}</div>
+                        <div class="text-xs text-slate-500 mt-0.5">${new Date(l.created_at).toLocaleTimeString()}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ─── SKUs ───────────────────────────────────────────────
+        async function loadSkus() {
+            try {
+                const skus = await fetch(`${API}/api/skus`).then(r => r.json());
+                const tbody = document.getElementById('sku-table-body');
+                if (!skus.length) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="px-5 py-8 text-center text-slate-500">No SKUs found</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = skus.map(s => `
+                    <tr class="hover:bg-slate-800/50 transition-colors">
+                        <td class="px-5 py-3 font-mono text-slate-300">${s.sku_code}</td>
+                        <td class="px-5 py-3 text-white">${s.name}</td>
+                        <td class="px-5 py-3 ${s.current_stock < 10 ? 'text-red-400' : 'text-slate-300'}">${s.current_stock}</td>
+                        <td class="px-5 py-3 text-slate-400">${s.reserved_stock}</td>
+                        <td class="px-5 py-3 text-slate-400">${s.reorder_point}</td>
+                        <td class="px-5 py-3 text-slate-400">${s.warehouse_location}</td>
+                        <td class="px-5 py-3">
+                            <button onclick="editSku(${s.id})" class="text-blue-400 hover:text-blue-300 mr-2"><i class="fas fa-edit"></i></button>
+                            <button onclick="deleteSku(${s.id})" class="text-red-400 hover:text-red-300"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        function openSkuModal() {
+            document.getElementById('sku-form').reset();
+            document.getElementById('sku-id').value = '';
+            document.getElementById('sku-modal-title').textContent = 'Add SKU';
+            document.getElementById('sku-modal').classList.add('active');
+        }
+        function closeSkuModal() { document.getElementById('sku-modal').classList.remove('active'); }
+
+        document.getElementById('sku-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('sku-id').value;
+            const payload = {
+                sku_code: document.getElementById('sku-code').value,
+                name: document.getElementById('sku-name').value,
+                current_stock: parseInt(document.getElementById('sku-stock').value),
+                reserved_stock: parseInt(document.getElementById('sku-reserved').value) || 0,
+                reorder_point: parseInt(document.getElementById('sku-reorder').value) || 15,
+                safety_stock_days: parseInt(document.getElementById('sku-safety').value) || 7,
+                warehouse_location: document.getElementById('sku-warehouse').value || 'MAIN',
+                alternate_warehouse: document.getElementById('sku-alt').value || null,
+                is_active: true
+            };
+            try {
+                if (id) {
+                    await fetch(`${API}/api/skus/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+                } else {
+                    await fetch(`${API}/api/skus`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+                }
+                closeSkuModal();
+                loadSkus();
+                showToast('SKU saved');
+            } catch (e) { showToast('Error saving SKU', 'error'); }
+        });
+
+        async function editSku(id) {
+            try {
+                const skus = await fetch(`${API}/api/skus`).then(r => r.json());
+                const sku = skus.find(s => s.id === id);
+                if (!sku) return;
+                document.getElementById('sku-id').value = sku.id;
+                document.getElementById('sku-code').value = sku.sku_code;
+                document.getElementById('sku-name').value = sku.name;
+                document.getElementById('sku-stock').value = sku.current_stock;
+                document.getElementById('sku-reserved').value = sku.reserved_stock;
+                document.getElementById('sku-reorder').value = sku.reorder_point;
+                document.getElementById('sku-safety').value = sku.safety_stock_days;
+                document.getElementById('sku-warehouse').value = sku.warehouse_location;
+                document.getElementById('sku-alt').value = sku.alternate_warehouse || '';
+                document.getElementById('sku-modal-title').textContent = 'Edit SKU';
+                document.getElementById('sku-modal').classList.add('active');
+            } catch (e) {}
+        }
+
+        async function deleteSku(id) {
+            if (!confirm('Delete this SKU?')) return;
+            try {
+                await fetch(`${API}/api/skus/${id}`, {method: 'DELETE'});
+                loadSkus();
+                showToast('SKU deleted');
+            } catch (e) { showToast('Error deleting SKU', 'error'); }
+        }
+
+        // ─── Suppliers ──────────────────────────────────────────
+        async function loadSuppliers() {
+            try {
+                const suppliers = await fetch(`${API}/api/suppliers`).then(r => r.json());
+                const tbody = document.getElementById('supplier-table-body');
+                if (!suppliers.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">No suppliers found</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = suppliers.map(s => `
+                    <tr class="hover:bg-slate-800/50 transition-colors">
+                        <td class="px-5 py-3 text-white font-medium">${s.name}</td>
+                        <td class="px-5 py-3 text-slate-400 text-xs">${s.contact_email}</td>
+                        <td class="px-5 py-3 text-slate-300">${s.lead_time_days}d</td>
+                        <td class="px-5 py-3"><span class="badge ${s.is_backup ? 'badge-confirmed' : 'badge-sent'}">${s.is_backup ? 'Backup' : 'Primary'}</span></td>
+                        <td class="px-5 py-3 text-slate-300">${(s.reliability_score * 100).toFixed(0)}%</td>
+                        <td class="px-5 py-3">
+                            <button onclick="editSupplier(${s.id})" class="text-blue-400 hover:text-blue-300 mr-2"><i class="fas fa-edit"></i></button>
+                            <button onclick="deleteSupplier(${s.id})" class="text-red-400 hover:text-red-300"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        function openSupplierModal() {
+            document.getElementById('supplier-form').reset();
+            document.getElementById('supplier-id').value = '';
+            document.getElementById('supplier-modal-title').textContent = 'Add Supplier';
+            document.getElementById('supplier-modal').classList.add('active');
+        }
+        function closeSupplierModal() { document.getElementById('supplier-modal').classList.remove('active'); }
+
+        document.getElementById('supplier-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('supplier-id').value;
+            const payload = {
+                name: document.getElementById('sup-name').value,
+                contact_email: document.getElementById('sup-email').value,
+                lead_time_days: parseInt(document.getElementById('sup-lead').value) || 7,
+                min_order_qty: parseInt(document.getElementById('sup-min').value) || 1,
+                is_backup: document.getElementById('sup-backup').checked,
+                is_active: true,
+                reliability_score: 0.9
+            };
+            try {
+                if (id) {
+                    await fetch(`${API}/api/suppliers/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+                } else {
+                    await fetch(`${API}/api/suppliers`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+                }
+                closeSupplierModal();
+                loadSuppliers();
+                showToast('Supplier saved');
+            } catch (e) { showToast('Error saving supplier', 'error'); }
+        });
+
+        async function editSupplier(id) {
+            try {
+                const suppliers = await fetch(`${API}/api/suppliers`).then(r => r.json());
+                const s = suppliers.find(x => x.id === id);
+                if (!s) return;
+                document.getElementById('supplier-id').value = s.id;
+                document.getElementById('sup-name').value = s.name;
+                document.getElementById('sup-email').value = s.contact_email;
+                document.getElementById('sup-lead').value = s.lead_time_days;
+                document.getElementById('sup-min').value = s.min_order_qty || 1;
+                document.getElementById('sup-backup').checked = s.is_backup;
+                document.getElementById('supplier-modal-title').textContent = 'Edit Supplier';
+                document.getElementById('supplier-modal').classList.add('active');
+            } catch (e) {}
+        }
+
+        async function deleteSupplier(id) {
+            if (!confirm('Delete this supplier?')) return;
+            try {
+                await fetch(`${API}/api/suppliers/${id}`, {method: 'DELETE'});
+                loadSuppliers();
+                showToast('Supplier deleted');
+            } catch (e) { showToast('Error deleting supplier', 'error'); }
+        }
+
+        // ─── Risk ───────────────────────────────────────────────
+        async function loadRisks() {
+            try {
+                const risks = await fetch(`${API}/api/risks`).then(r => r.json());
+                const tbody = document.getElementById('risk-full-table-body');
+                if (!risks.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">No risks detected</td></tr>';
+                    return;
+                }
+                const cfg = {
+                    critical: { color: 'text-red-400', dot: 'status-critical', label: 'Critical' },
+                    high: { color: 'text-orange-400', dot: 'status-high', label: 'High' },
+                    medium: { color: 'text-yellow-400', dot: 'status-medium', label: 'Medium' },
+                    low: { color: 'text-emerald-400', dot: 'status-low', label: 'Low' }
+                };
+                tbody.innerHTML = risks.map(r => {
+                    const c = cfg[r.risk_level] || cfg.low;
+                    return `<tr class="hover:bg-slate-800/50 transition-colors">
+                        <td class="px-5 py-3"><div class="font-medium text-white">${r.sku_code}</div><div class="text-xs text-slate-500">${r.sku_name || ''}</div></td>
+                        <td class="px-5 py-3 text-slate-300">${r.current_stock}</td>
+                        <td class="px-5 py-3 font-mono ${r.days_remaining < 7 ? 'text-red-400' : 'text-slate-300'}">${r.days_remaining}</td>
+                        <td class="px-5 py-3"><span class="flex items-center ${c.color} font-medium text-xs"><span class="status-dot ${c.dot}"></span>${c.label}</span></td>
+                        <td class="px-5 py-3 text-slate-400 text-xs">${r.predicted_stockout_date ? new Date(r.predicted_stockout_date).toLocaleDateString() : 'N/A'}</td>
+                        <td class="px-5 py-3 text-xs text-slate-400 max-w-xs truncate">${r.recommended_action || 'No action'}</td>
+                    </tr>`;
+                }).join('');
+            } catch (e) {}
+        }
+
+        // ─── POs ────────────────────────────────────────────────
+        async function loadPOs() {
+            try {
+                const pos = await fetch(`${API}/api/pos`).then(r => r.json());
+                const tbody = document.getElementById('po-table-body');
+                if (!pos.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">No purchase orders</td></tr>';
+                    return;
+                }
+                const statusMap = {draft: 'badge-draft', sent: 'badge-sent', confirmed: 'badge-confirmed', shipped: 'badge-shipped', delivered: 'badge-delivered', cancelled: 'badge-delayed'};
+                tbody.innerHTML = pos.map(p => `
+                    <tr class="hover:bg-slate-800/50 transition-colors">
+                        <td class="px-5 py-3 font-mono text-slate-300">#${p.id}</td>
+                        <td class="px-5 py-3 text-white">SKU-${p.sku_id}</td>
+                        <td class="px-5 py-3 text-slate-300">SUP-${p.supplier_id}</td>
+                        <td class="px-5 py-3 text-slate-300">${p.quantity}</td>
+                        <td class="px-5 py-3"><span class="badge ${statusMap[p.status] || 'badge-draft'}">${p.status}</span></td>
+                        <td class="px-5 py-3 text-slate-400 text-xs">${p.expected_delivery ? new Date(p.expected_delivery).toLocaleDateString() : '-'}</td>
+                    </tr>
+                `).join('');
+            } catch (e) {}
+        }
+
+        // ─── Shipments ──────────────────────────────────────────
+        async function loadShipments() {
+            try {
+                const shipments = await fetch(`${API}/api/shipments`).then(r => r.json());
+                const tbody = document.getElementById('shipment-table-body');
+                if (!shipments.length) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-8 text-center text-slate-500">No shipments</td></tr>';
+                    return;
+                }
+                const statusMap = {pending: 'badge-pending', in_transit: 'badge-in_transit', delayed: 'badge-delayed', delivered: 'badge-delivered'};
+                tbody.innerHTML = shipments.map(s => {
+                    const delay = s.delay_hours > 0 ? `<span class="text-red-400 font-medium">+${s.delay_hours}h</span>` : '<span class="text-emerald-400">On time</span>';
+                    return `<tr class="hover:bg-slate-800/50 transition-colors">
+                        <td class="px-5 py-3 font-mono text-slate-300">${s.tracking_number || 'N/A'}</td>
+                        <td class="px-5 py-3 text-slate-300">${s.carrier || 'N/A'}</td>
+                        <td class="px-5 py-3"><span class="badge ${statusMap[s.status] || 'badge-pending'}">${s.status}</span></td>
+                        <td class="px-5 py-3 text-slate-400 text-xs">${s.current_location || 'Unknown'}</td>
+                        <td class="px-5 py-3 text-xs">${delay}</td>
+                    </tr>`;
+                }).join('');
+            } catch (e) {}
+        }
+
+        // ─── Logs ───────────────────────────────────────────────
+        async function loadLogs() {
+            try {
+                const logs = await fetch(`${API}/api/logs?limit=50`).then(r => r.json());
+                renderLogs(logs, 'logs-container');
+            } catch (e) {}
+        }
+
+        // ─── Settings ───────────────────────────────────────────
+        async function loadSettings() {
+            try {
+                const s = await fetch(`${API}/api/settings`).then(r => r.json());
+                document.getElementById('set-shopify-shop-name').value = s.shopify_shop_name || '';
+                document.getElementById('set-shopify-api-key').value = s.shopify_api_key || '';
+                document.getElementById('set-shopify-api-password').value = s.shopify_api_password || '';
+                document.getElementById('set-shopify-api-version').value = s.shopify_api_version || '2024-07';
+                document.getElementById('set-smtp-host').value = s.smtp_host || 'smtp.gmail.com';
+                document.getElementById('set-smtp-port').value = s.smtp_port || '587';
+                document.getElementById('set-smtp-user').value = s.smtp_user || '';
+                document.getElementById('set-smtp-password').value = s.smtp_password || '';
+                document.getElementById('set-email-from').value = s.email_from || '';
+                document.getElementById('set-safety-stock-days').value = s.safety_stock_days || '7';
+                document.getElementById('set-forecast-days').value = s.forecast_days || '14';
+                document.getElementById('set-top-sku-count').value = s.top_sku_count || '20';
+                document.getElementById('set-check-interval-hours').value = s.check_interval_hours || '24';
+                document.getElementById('db-mode-label').textContent = currentMode === 'demo' ? 'demo_supply_chain.db' : 'real_supply_chain.db';
+            } catch (e) { console.error('Settings load error:', e); }
+        }
+
+        async function saveSettings() {
+            const payload = {
+                shopify_shop_name: document.getElementById('set-shopify-shop-name').value,
+                shopify_api_key: document.getElementById('set-shopify-api-key').value,
+                shopify_api_password: document.getElementById('set-shopify-api-password').value,
+                shopify_api_version: document.getElementById('set-shopify-api-version').value,
+                smtp_host: document.getElementById('set-smtp-host').value,
+                smtp_port: document.getElementById('set-smtp-port').value,
+                smtp_user: document.getElementById('set-smtp-user').value,
+                smtp_password: document.getElementById('set-smtp-password').value,
+                email_from: document.getElementById('set-email-from').value,
+                safety_stock_days: document.getElementById('set-safety-stock-days').value,
+                forecast_days: document.getElementById('set-forecast-days').value,
+                top_sku_count: document.getElementById('set-top-sku-count').value,
+                check_interval_hours: document.getElementById('set-check-interval-hours').value
+            };
+            try {
+                const res = await fetch(`${API}/api/settings`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showToast('Settings saved successfully');
+                } else {
+                    showToast('Failed to save settings', 'error');
+                }
+            } catch (e) {
+                showToast('Error saving settings', 'error');
+            }
+        }
+
+        async function resetSettings() {
+            if (!confirm('Reset all settings to defaults?')) return;
+            const defaults = {
+                shopify_shop_name: '',
+                shopify_api_key: '',
+                shopify_api_password: '',
+                shopify_api_version: '2024-07',
+                smtp_host: 'smtp.gmail.com',
+                smtp_port: '587',
+                smtp_user: '',
+                smtp_password: '',
+                email_from: 'Supply Chain Agent <agent@company.com>',
+                safety_stock_days: '7',
+                forecast_days: '14',
+                top_sku_count: '20',
+                check_interval_hours: '24'
+            };
+            try {
+                await fetch(`${API}/api/settings`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(defaults)
+                });
+                loadSettings();
+                showToast('Settings reset to defaults');
+            } catch (e) {
+                showToast('Error resetting settings', 'error');
+            }
+        }
+
+        async function seedData() {
+            if (!confirm('This will reset ALL data in current mode. Continue?')) return;
+            try {
+                const res = await fetch(`${API}/api/seed`, {method: 'POST'});
+                const data = await res.json();
+                showToast(data.message);
+                loadDashboard();
+                if (document.getElementById('section-skus').classList.contains('active')) loadSkus();
+                if (document.getElementById('section-suppliers').classList.contains('active')) loadSuppliers();
+            } catch (e) {
+                showToast('Seed failed', 'error');
+            }
+        }
+
+        // ─── Cycle Run ──────────────────────────────────────────
+        async function runCycle() {
+            const btn = document.getElementById('run-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Running...';
+            try {
+                const res = await fetch(`${API}/api/run-cycle`, {method: 'POST'});
+                const data = await res.json();
+                if (data.success) {
+                    showToast(`Cycle complete: ${data.result.risks_detected} risks, ${data.result.pos_created} POs`);
+                    loadDashboard();
+                    if (document.getElementById('section-pos').classList.contains('active')) loadPOs();
+                    if (document.getElementById('section-shipments').classList.contains('active')) loadShipments();
+                    if (document.getElementById('section-logs').classList.contains('active')) loadLogs();
+                } else {
+                    showToast(data.error || 'Cycle failed', 'error');
+                }
+            } catch (e) {
+                showToast('Cycle execution failed', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-play mr-2"></i> Run Cycle';
+            }
+        }
+
+        // ─── Toast ──────────────────────────────────────────────
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toast-message');
+            const icon = document.getElementById('toast-icon');
+            msg.textContent = message;
+            if (type === 'error') {
+                icon.className = 'fas fa-times-circle text-red-400';
+            } else {
+                icon.className = 'fas fa-check-circle text-emerald-400';
+            }
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // ─── Init ───────────────────────────────────────────────
+        async function init() {
+            const modeRes = await fetch(`${API}/api/mode`);
+            const modeData = await modeRes.json();
+            currentMode = modeData.mode;
+            if (currentMode === 'real') {
+                document.getElementById('mode-toggle').classList.add('real');
+                document.getElementById('mode-badge').textContent = 'REAL';
+                document.getElementById('mode-badge').className = 'ml-3 px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+            }
+            loadDashboard();
+            setInterval(loadDashboard, 30000);
+        }
+
+        init();
+    </script>
+</body>
+</html>
